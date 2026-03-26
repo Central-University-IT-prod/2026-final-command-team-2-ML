@@ -1,0 +1,13 @@
+version: "3.9"
+
+services:
+  cashback-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cashback-api
+    ports:
+      - "8008:8008"
+    volumes:
+      - ./models:/app/models
+    restart: unless-stopped

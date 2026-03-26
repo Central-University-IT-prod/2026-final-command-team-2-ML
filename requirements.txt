@@ -1,0 +1,11 @@
+fastapi 
+uvicorn
+pydantic
+pandas
+numpy
+catboost
+scikit-learn
+seaborn
+pytest
+httpx
+optuna

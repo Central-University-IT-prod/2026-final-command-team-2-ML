@@ -1,0 +1,65 @@
+stages:
+  - test
+  - deploy
+
+variables:
+  GIT_SUBMODULE_STRATEGY: recursive
+  SSH_KNOWN_HOSTS: "178.154.217.140 178.154.218.85 team-2-test-machine-d447a5.pages.prodcontest.ru"
+  APP_DIR: "/home/ubuntu/ml"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUNBUFFERED: "1"
+
+lint:
+  stage: test
+  image: python:3.11-slim
+  script:
+    - pip install --no-cache-dir -r requirements.txt
+    - python -m py_compile main.py pipeline.py train.py
+
+unit_tests:
+  stage: test
+  image: python:3.11-slim
+  script:
+    - pip install --no-cache-dir -r requirements.txt
+    - pytest -q -p no:cacheprovider
+
+deploy_test:
+  stage: deploy
+  image: alpine:latest
+  only:
+    - experimental
+  before_script:
+    - apk add --no-cache openssh rsync
+    - mkdir -p ~/.ssh
+    - echo "$SSH_KNOWN_HOSTS" | xargs -n1 ssh-keyscan -H >> ~/.ssh/known_hosts
+    - echo "$TEST_SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+  script:
+    - rsync -az --delete --exclude '.git' --exclude '.pytest_cache' --exclude '__pycache__' --exclude 'reports' --exclude 'artifacts' ./ ubuntu@178.154.218.85:${APP_DIR}
+    - ssh ubuntu@178.154.218.85 "
+        cd ${APP_DIR} &&
+        mkdir -p models &&
+        sudo docker compose pull || true &&
+        sudo docker compose up -d --build
+      "
+
+deploy_prod:
+  stage: deploy
+  image: alpine:latest
+  only:
+    - master
+  before_script:
+    - apk add --no-cache openssh rsync
+    - mkdir -p ~/.ssh
+    - echo "$SSH_KNOWN_HOSTS" | xargs -n1 ssh-keyscan -H >> ~/.ssh/known_hosts
+    - echo "$PROD_SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+  script:
+    - rsync -az --delete --exclude '.git' --exclude '.pytest_cache' --exclude '__pycache__' --exclude 'reports' --exclude 'artifacts' ./ ubuntu@178.154.217.140:${APP_DIR}
+    - ssh ubuntu@178.154.217.140 "
+        cd ${APP_DIR} &&
+        mkdir -p models &&
+        sudo docker compose pull || true &&
+        sudo docker compose up -d --build
+      "

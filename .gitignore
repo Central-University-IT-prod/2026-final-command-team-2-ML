@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+
+artifacts/
+catboost_info/
+reports/
+train_password.txt
+
+*.pyc
